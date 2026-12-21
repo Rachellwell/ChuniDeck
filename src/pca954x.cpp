@@ -6,7 +6,7 @@
  */
 
 #include "pico/stdlib.h"
-#include <PCA954X.h>
+#include <pca954x.h>
 
 #include <debug.h>
 #include <i2c_port.h>

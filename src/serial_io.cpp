@@ -13,6 +13,7 @@
 #include <hw_devices.h>
 #include <chunideck_shared.h>
 #include <tusb.h>
+#include <pico/stdio.h>
 #include <pico/time.h>
 #include <cstring>
 

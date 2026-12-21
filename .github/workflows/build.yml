@@ -1,0 +1,73 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential pkg-config xz-utils
+
+      - name: Cache toolchain and Pico SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/toolchain
+            ~/pico-sdk
+          key: pico-toolchain-gcc14.2-sdk2.2.0
+
+      - name: Install Arm GNU Toolchain 14.2
+        run: |
+          if [ ! -x "$HOME/toolchain/bin/arm-none-eabi-gcc" ]; then
+            mkdir -p "$HOME/toolchain"
+            wget -q https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
+            tar -xJf arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz --strip-components=1 -C "$HOME/toolchain"
+          fi
+          echo "$HOME/toolchain/bin" >> $GITHUB_PATH
+
+      - name: Fetch Pico SDK 2.2.0
+        run: |
+          if [ ! -f "$HOME/pico-sdk/pico_sdk_init.cmake" ]; then
+            git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
+            cd "$HOME/pico-sdk"
+            git submodule update --init lib/tinyusb lib/pioasm
+          fi
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DPICO_SDK_PATH="$HOME/pico-sdk" -DPICO_BOARD=pico
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp build/ChuniDeck.uf2 dist/ChuniDeck.uf2
+          cp build/ChuniDeck.elf dist/ChuniDeck.elf
+          cp build/ChuniDeck.bin dist/ChuniDeck.bin 2>/dev/null || true
+          ls -lh dist
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChuniDeck-firmware
+          path: dist/*
+
+      - name: Attach UF2 to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ChuniDeck.uf2

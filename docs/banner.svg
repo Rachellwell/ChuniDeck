@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080d1c"/>
+      <stop offset="0.55" stop-color="#0d1530"/>
+      <stop offset="1" stop-color="#14102e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#31e6d6"/>
+      <stop offset="1" stop-color="#9b8cff"/>
+    </linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9b8cff"/>
+      <stop offset="1" stop-color="#31e6d6"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#8fa2ff" fill-opacity="0.16"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1200" height="260" rx="22" fill="url(#bg)"/>
+  <rect width="1200" height="260" rx="22" fill="url(#dots)"/>
+  <circle cx="1040" cy="40" r="170" fill="#9b8cff" fill-opacity="0.10"/>
+  <circle cx="1110" cy="230" r="150" fill="#31e6d6" fill-opacity="0.09"/>
+  <g font-family="Consolas, 'Courier New', monospace">
+    <text x="64" y="86" fill="#31e6d6" font-size="17" letter-spacing="6">RP2040 · CHUNITHM CONTROLLER FIRMWARE</text>
+    <text x="60" y="160" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="76" letter-spacing="1" fill="url(#accent)" filter="url(#glow)">ChuniDeck</text>
+    <text x="64" y="205" fill="#c3cdf2" font-family="Segoe UI, Arial, sans-serif" font-size="21">32-Ch Touch · ToF / IR Air · NKRO HID · WS2812 · LampArray · Web Serial Console</text>
+    <g transform="translate(1000 62)" filter="url(#glow)">
+      <rect x="0" y="0" width="132" height="132" rx="28" fill="url(#chip)"/>
+      <rect x="26" y="42" width="80" height="52" rx="14" fill="#081021" fill-opacity="0.88"/>
+      <circle cx="46" cy="68" r="6" fill="#31e6d6"/>
+      <circle cx="66" cy="68" r="6" fill="#9b8cff"/>
+      <circle cx="86" cy="68" r="6" fill="#ff6fb5"/>
+      <path d="M40 106h52" stroke="#081021" stroke-width="6" stroke-linecap="round" opacity="0.5"/>
+    </g>
+    <text x="1136" y="224" text-anchor="end" fill="#7887b6" font-size="15">github.com/Rachellwell/ChuniDeck</text>
+  </g>
+</svg>

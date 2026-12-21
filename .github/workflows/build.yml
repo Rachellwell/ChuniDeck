@@ -42,7 +42,7 @@ jobs:
           if [ ! -f "$HOME/pico-sdk/pico_sdk_init.cmake" ]; then
             git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git "$HOME/pico-sdk"
             cd "$HOME/pico-sdk"
-            git submodule update --init lib/tinyusb lib/pioasm
+            git submodule update --init lib/tinyusb
           fi
 
       - name: Configure

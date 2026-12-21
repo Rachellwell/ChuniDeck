@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChuniDeck · Web Serial 控制台</title>
+<style>
+  :root{
+    --bg:#070b16; --panel:#0e1527; --panel-2:#121b31; --line:rgba(148,163,255,.16);
+    --text:#e7ecff; --muted:#8f9cc4; --cyan:#31e6d6; --violet:#9b8cff; --pink:#ff6fb5;
+    --ok:#3ddc97; --warn:#ffc857; --bad:#ff5d73; --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  body{min-height:100vh;background:
+    radial-gradient(900px 420px at 12% -8%, rgba(155,140,255,.25), transparent 60%),
+    radial-gradient(760px 420px at 92% 0%, rgba(49,230,214,.18), transparent 60%),
+    linear-gradient(180deg,#080d1a 0%,#070b16 55%,#050810 100%);}
+  a{color:var(--cyan);text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--violet),var(--cyan));display:grid;place-items:center;box-shadow:0 10px 30px rgba(155,140,255,.35)}
+  .logo svg{width:30px;height:30px}
+  .brand h1{font-size:22px;margin:0;letter-spacing:.4px}
+  .brand p{margin:3px 0 0;color:var(--muted);font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
+  .conn{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:rgba(14,21,39,.75);font-size:12.5px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#566079;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+  .dot.ok{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 12px var(--bad)}
+  .dot.busy{background:var(--warn);box-shadow:0 0 12px var(--warn)}
+  button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:10px 16px;color:#081021;background:linear-gradient(135deg,var(--cyan),#7fe9ff);font-weight:700;letter-spacing:.2px;transition:transform .08s ease, filter .15s ease}
+  button:hover{filter:brightness(1.08)} button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+  button.ghost{background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--line);font-weight:600}
+  button.violet{background:linear-gradient(135deg,var(--violet),#cbb8ff);color:#120b2b}
+  button.danger{background:rgba(255,93,115,.14);color:#ff8a9a;border:1px solid rgba(255,93,115,.35)}
+  .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+  @media (max-width:940px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,rgba(18,27,49,.92),rgba(12,19,36,.92));border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.32)}
+  .card + .card{margin-top:18px}
+  .card h2{font-size:14px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:0 0 16px;font-weight:700}
+  .card h2 span{color:var(--cyan);margin-right:8px}
+  /* monitor */
+  .touch-strip{display:grid;grid-template-columns:repeat(32,1fr);gap:3px;margin:6px 0 4px;user-select:none}
+  .seg{height:42px;border-radius:6px;background:#141d35;border:1px solid rgba(148,163,255,.12);transition:background .05s linear, box-shadow .05s linear}
+  .seg.on{background:linear-gradient(180deg,var(--cyan),#1ba7ff);box-shadow:0 0 14px rgba(49,230,214,.55)}
+  .seg.mid{background:linear-gradient(180deg,var(--violet),#5a7dff);box-shadow:0 0 14px rgba(155,140,255,.5)}
+  .strip-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-family:ui-monospace,Consolas,monospace}
+  .air-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
+  .air{border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center;background:#101a31;transition:all .08s linear}
+  .air .k{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted)}
+  .air.on{background:rgba(255,111,181,.18);border-color:var(--pink);box-shadow:0 0 18px rgba(255,111,181,.35);color:#ffd3ea}
+  .air.on .k{color:#ffd3ea}
+  .mono-vals{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)}
+  .mono-vals b{color:var(--text);font-weight:600}
+  /* forms */
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:520px){.row{grid-template-columns:1fr}}
+  label.field{display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  select,input[type=number]{width:100%;background:#0b1326;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 11px;font:inherit;font-size:13.5px;outline:none}
+  select:focus,input[type=number]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(49,230,214,.12)}
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:4px 0 14px}
+  @media (max-width:520px){.checks{grid-template-columns:1fr}}
+  .check{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(8,14,28,.55);font-size:13px;cursor:pointer}
+  .check input{accent-color:var(--cyan);width:15px;height:15px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.7}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .divider{height:1px;background:var(--line);margin:16px 0}
+  .subhead{font-size:12px;color:var(--muted);letter-spacing:.8px;margin:0 0 10px;text-transform:uppercase}
+  details{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(8,14,28,.4);margin-bottom:14px}
+  summary{cursor:pointer;font-size:13px;color:var(--text);user-select:none}
+  .offset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+  .offset-grid label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:5px}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .sw{width:34px;height:34px;border-radius:10px;padding:0;border:2px solid rgba(255,255,255,.2);cursor:pointer}
+  .footer{margin-top:26px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+  .toast-wrap{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:50}
+  .toast{background:#111c36;border:1px solid var(--line);border-left:3px solid var(--cyan);padding:10px 14px;border-radius:10px;font-size:13px;max-width:340px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+  .toast.err{border-left-color:var(--bad)} .toast.ok{border-left-color:var(--ok)}
+  .banner-warn{display:none;margin-bottom:16px;padding:11px 14px;border-radius:12px;background:rgba(255,200,87,.1);border:1px solid rgba(255,200,87,.35);color:#ffe0a3;font-size:12.5px;line-height:1.7}
+  .badge-ver{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+  kbd{font-family:ui-monospace,Consolas,monospace;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:#0b1326;color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none"><rect x="6" y="14" width="36" height="24" rx="7" stroke="#081021" stroke-width="3"/><circle cx="15" cy="24" r="3" fill="#081021"/><circle cx="24" cy="24" r="3" fill="#081021"/><circle cx="33" cy="24" r="3" fill="#081021"/><path d="M13 32h22" stroke="#081021" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <h1>ChuniDeck 控制台</h1>
+        <p>Web Serial · API 0x11 · RP2040 / Pico</p>
+      </div>
+    </div>
+    <div class="conn">
+      <span class="pill"><span class="dot" id="connDot"></span><span id="connText">未连接</span></span>
+      <button id="btnConnect">连接设备</button>
+      <button id="btnDisconnect" class="ghost" disabled>断开</button>
+    </div>
+  </header>
+
+  <div class="banner-warn" id="browserWarn">当前浏览器不支持 Web Serial。请使用桌面版 Chrome / Edge（Chromium），并通过 https 或 localhost 打开本页面。</div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2><span>01</span>实时输入监视</h2>
+        <div class="touch-strip" id="touchStrip" aria-label="32 channel touch slider"></div>
+        <div class="strip-labels"><span>CH 01 · LEFT</span><span>TOUCH SLIDER · 32 CH</span><span>CH 32 · RIGHT</span></div>
+        <div class="air-row" id="airRow"></div>
+        <div class="mono-vals">
+          <span>滑块激活 <b id="touchCount">0</b> / 32</span>
+          <span>Air <b id="airCount">0</b> / 6</span>
+          <span>原始字节 <b id="rawHex">—</b></span>
+        </div>
+        <p class="hint" style="margin:12px 0 0">连接后固件会以 2 ms 周期输出键盘报告；控制台每 40 ms 轮询一次 <kbd>0xB1 GET_INPUT</kbd>，仅用于界面显示，不参与游戏输入路径。</p>
+      </div>
+
+      <div class="card">
+        <h2><span>02</span>按键与灯效配置</h2>
+        <div class="row">
+          <label class="field">硬件型号
+            <select id="hwVer">
+              <option value="3">27&quot; v2 · 4 × VL53L0X</option>
+              <option value="4">32&quot; v2 · 5 × VL53L0X</option>
+            </select>
+          </label>
+          <label class="field">控制器模式
+            <select id="mode">
+              <option value="0">Normal · 32 通道触摸 / 6 Air</option>
+              <option value="1">4K · K J F D</option>
+              <option value="2">6K · A S D J K L</option>
+            </select>
+          </label>
+        </div>
+        <p class="subhead">输入选项</p>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="c0_sliderKb">触摸板作为键盘输入</label>
+          <label class="check"><input type="checkbox" id="c0_airKb">Air 作为键盘输入</label>
+          <label class="check"><input type="checkbox" id="c1_reverseTouch">左右反转触摸</label>
+          <label class="check"><input type="checkbox" id="c1_reverseAir">左右反转 Air</label>
+          <label class="check"><input type="checkbox" id="c0_touchReflect">触摸光效反馈</label>
+          <label class="check"><input type="checkbox" id="c0_16led">16 灯映射模式</label>
+        </div>
+        <p class="subhead">灯光选项</p>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="c0_darkerGap">降低间隙 LED 亮度</label>
+          <label class="check"><input type="checkbox" id="c0_lampArray">启用 Windows 动态照明（LampArray）</label>
+        </div>
+        <div class="row">
+          <label class="field">Air 判定下限 airMin（mm）
+            <input type="number" id="airMin" min="10" max="1200" step="5">
+          </label>
+          <label class="field">Air 判定上限 airMax（mm）
+            <input type="number" id="airMax" min="30" max="4000" step="10">
+          </label>
+          <label class="field">亮度上限 lightLimit（0–255）
+            <input type="number" id="lightLimit" min="0" max="255" step="1">
+          </label>
+          <label class="field">附加延迟 latency（× 2 ms）
+            <input type="number" id="latency" min="0" max="15" step="1">
+          </label>
+        </div>
+        <details>
+          <summary>高级 · 5 路 ToF 高度偏移（mm）</summary>
+          <div class="offset-grid">
+            <label>ToF 1<input type="number" id="off0" step="1"></label>
+            <label>ToF 2<input type="number" id="off1" step="1"></label>
+            <label>ToF 3<input type="number" id="off2" step="1"></label>
+            <label>ToF 4<input type="number" id="off3" step="1"></label>
+            <label>ToF 5<input type="number" id="off4" step="1"></label>
+          </div>
+        </details>
+        <div class="btn-row">
+          <button id="btnRead" class="ghost">读取配置</button>
+          <button id="btnWrite">写入并保存</button>
+          <button id="btnDefaults" class="ghost">恢复默认</button>
+        </div>
+        <p class="hint" style="margin:12px 0 0">配置写入 RAM 后需要再发送保存命令才会写入 Flash；每次读取/写入都会校验 XOR 并清洗越界字段。修改硬件型号或模式后建议重新插拔设备。</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2><span>03</span>灯效测试</h2>
+        <p class="hint" style="margin-top:0">仅在 Normal 模式且未启用 LampArray 时生效；收到键鼠输入命令期间优先显示控制台颜色，停止后 2 秒恢复彩虹。</p>
+        <div class="swatches" id="swatches"></div>
+        <div class="btn-row" style="margin-top:14px">
+          <button id="btnRainbowTest" class="violet">彩虹渐变</button>
+          <button id="btnLedOff" class="ghost">熄灭</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>04</span>设备操作</h2>
+        <div class="btn-row">
+          <button id="btnBootloader" class="danger">进入 BOOTSEL</button>
+        </div>
+        <p class="hint" style="margin:12px 0 0">发送 <kbd>0xB8</kbd> 后 Pico 会重启到 USB 烧录模式（RPI-RP2 磁盘），可拖入新的 <code>.uf2</code> 固件。之后需要重新连接 USB。</p>
+        <div class="divider"></div>
+        <p class="subhead">协议速查</p>
+        <p class="hint" style="margin:0">
+          <kbd>AF</kbd> API 版本 · <kbd>B0</kbd> 握手 · <kbd>B1</kbd> 输入（33 B）<br>
+          <kbd>B3</kbd> 读配置（128 B）· <kbd>B6</kbd> 写配置（128 B）<br>
+          <kbd>B4</kbd> 保存 · <kbd>B5</kbd> 擦除恢复默认
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>ChuniDeck · open-source CHUNITHM controller firmware · based on Nyanithm (MPL-2.0)</span>
+    <span><a href="https://github.com/Rachellwell/ChuniDeck" target="_blank" rel="noreferrer">GitHub 仓库</a> · <span class="badge-ver">panel 1.0</span></span>
+  </div>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // ---------------- UI construction ----------------
+  const touchStrip = $("touchStrip");
+  const segs = [];
+  for (let i = 0; i < 32; i++) {
+    const d = document.createElement("div");
+    d.className = "seg"; d.title = "CH " + String(i + 1).padStart(2, "0");
+    touchStrip.appendChild(d); segs.push(d);
+  }
+  const airRow = $("airRow");
+  const airEls = [];
+  for (let i = 0; i < 6; i++) {
+    const d = document.createElement("div");
+    d.className = "air"; d.innerHTML = `<div class="k">AIR ${i + 1}</div><div style="font-size:15px;font-weight:700">—</div>`;
+    airRow.appendChild(d); airEls.push(d);
+  }
+  const swatchColors = ["#ff4d6d", "#ffb84d", "#ffe66d", "#4dffb8", "#4dc3ff", "#9b8cff", "#ff6fb5", "#ffffff"];
+  const swatchWrap = $("swatches");
+  swatchColors.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "sw"; b.style.background = c; b.title = c;
+    b.addEventListener("click", () => sendLedSolid(c));
+    swatchWrap.appendChild(b);
+  });
+
+  function toast(msg, kind = "") {
+    const el = document.createElement("div");
+    el.className = "toast " + kind; el.textContent = msg;
+    $("toasts").appendChild(el);
+    setTimeout(() => el.remove(), 3600);
+  }
+
+  // ---------------- Serial link ----------------
+  class Link {
+    constructor() {
+      this.port = null; this.reader = null; this.writer = null;
+      this.chain = Promise.resolve();
+      this.connected = false;
+      this.expectedApi = 0x11;
+      this.lastInputAt = 0;
+    }
+    setState(kind, text) {
+      $("connDot").className = "dot " + kind;
+      $("connText").textContent = text;
+      const on = this.connected;
+      ["btnRead", "btnWrite", "btnDefaults", "btnBootloader", "btnRainbowTest", "btnLedOff"].forEach(id => $(id).disabled = !on);
+      $("btnDisconnect").disabled = !on;
+      $("btnConnect").disabled = on;
+    }
+    async connect() {
+      if (!("serial" in navigator)) { toast("浏览器不支持 Web Serial", "err"); return; }
+      try {
+        this.port = await navigator.serial.requestPort();
+        await this.port.open({ baudRate: 115200 });
+        this.writer = this.port.writable.getWriter();
+        this.connected = true;
+        this.setState("busy", "握手中…");
+        const d = await this.request([0xB0], 1);
+        if (d[0] !== 0xB0) throw new Error("握手响应异常");
+        const api = await this.request([0xAF], 1);
+        if (api[0] !== this.expectedApi) toast(`API 版本 0x${api[0].toString(16)}（控制台按 0x11 设计）`, "err");
+        this.setState("ok", `已连接 · API 0x${api[0].toString(16)}`);
+        toast("设备已连接", "ok");
+        startPolling();
+        try { await this.readConfig(true); } catch (e) { /* device may not respond to config read in bootloader */ }
+      } catch (e) {
+        console.error(e);
+        toast("连接失败：" + (e.message || e), "err");
+        await this.disconnect();
+      }
+    }
+    async disconnect(closePort = true) {
+      this.connected = false;
+      stopPolling();
+      try { if (this.writer) { this.writer.releaseLock(); this.writer = null; } } catch (e) {}
+      try { if (this.port && closePort) await this.port.close(); } catch (e) {}
+      this.port = null;
+      this.setState("", "未连接");
+    }
+    request(bytes, respLen = 0, timeoutMs = 600) {
+      const job = async () => {
+        if (!this.port || !this.writer) throw new Error("未连接设备");
+        await this.writer.write(new Uint8Array(bytes));
+        if (!respLen) { await sleep(25); return new Uint8Array(0); }
+        const reader = this.port.readable.getReader();
+        const out = new Uint8Array(respLen);
+        let got = 0;
+        const deadline = performance.now() + timeoutMs;
+        try {
+          while (got < respLen) {
+            const remain = deadline - performance.now();
+            if (remain <= 0) throw new Error("响应超时");
+            const result = await Promise.race([
+              reader.read(),
+              sleep(remain).then(() => ({ __timeout: true }))
+            ]);
+            if (result.__timeout) throw new Error("响应超时");
+            if (result.done) throw new Error("数据流已关闭");
+            const chunk = result.value;
+            for (let i = 0; i < chunk.length && got < respLen; i++) out[got++] = chunk[i];
+            // leftover bytes beyond respLen are not expected in this protocol
+          }
+          return out;
+        } finally {
+          try { await reader.cancel(); } catch (e) {}
+          try { reader.releaseLock(); } catch (e) {}
+        }
+      };
+      const p = this.chain.then(job, job);
+      this.chain = p.catch(() => {});
+      return p;
+    }
+    async readConfig(silent = false) {
+      const data = await this.request([0xB3], 128, 1500);
+      applyConfigToForm(data);
+      if (!silent) toast("已读取设备配置", "ok");
+    }
+  }
+  const link = new Link();
+
+  // ---------------- Config pack / unpack ----------------
+  function xorSum(bytes) {
+    let s = 0; for (let i = 0; i < 127; i++) s ^= bytes[i]; return s & 0xFF;
+  }
+  function packConfig() {
+    const b = new Uint8Array(128);
+    const dv = new DataView(b.buffer);
+    b[0] = 0x88; b[1] = 0x03;
+    b[2] = +$("hwVer").value;
+    let cfg0 = 0;
+    if ($("c0_16led").checked) cfg0 |= 0x01;
+    if ($("c0_darkerGap").checked) cfg0 |= 0x02;
+    if ($("c0_lampArray").checked) cfg0 |= 0x04;
+    if ($("c0_touchReflect").checked) cfg0 |= 0x08;
+    let cfg1 = 0;
+    if ($("c0_sliderKb").checked) cfg1 |= 0x01;
+    if ($("c0_airKb").checked) cfg1 |= 0x02;
+    if ($("c1_reverseTouch").checked) cfg1 |= 0x04;
+    let cfg2 = 0;
+    if ($("c1_reverseAir").checked) cfg2 |= 0x01;
+    b[3] = cfg0; b[4] = cfg1; b[5] = cfg2; b[6] = 0;
+    b[7] = +$("mode").value;
+    dv.setUint16(8, clamp(+$("airMax").value || 400, 0, 65535), true);
+    dv.setUint16(10, clamp(+$("airMin").value || 50, 0, 65535), true);
+    for (let i = 0; i < 5; i++) dv.setInt16(12 + i * 2, clamp(+$("off" + i).value || 0, -32768, 32767), true);
+    b[22] = clamp(+$("lightLimit").value, 0, 255);
+    b[23] = clamp(+$("latency").value, 0, 15);
+    b[127] = xorSum(b);
+    return b;
+  }
+  function applyConfigToForm(data) {
+    if (data[0] !== 0x88 || data[1] !== 0x03) { toast("配置魔数 / 版本不匹配", "err"); return; }
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    $("hwVer").value = String(data[2] === 4 ? 4 : 3);
+    const cfg0 = data[3], cfg1 = data[4], cfg2 = data[5];
+    $("c0_16led").checked = !!(cfg0 & 1);
+    $("c0_darkerGap").checked = !!(cfg0 & 2);
+    $("c0_lampArray").checked = !!(cfg0 & 4);
+    $("c0_touchReflect").checked = !!(cfg0 & 8);
+    $("c0_sliderKb").checked = !!(cfg1 & 1);
+    $("c0_airKb").checked = !!(cfg1 & 2);
+    $("c1_reverseTouch").checked = !!(cfg1 & 4);
+    $("c1_reverseAir").checked = !!(cfg2 & 1);
+    $("mode").value = String(data[7] <= 2 ? data[7] : 0);
+    $("airMax").value = dv.getUint16(8, true);
+    $("airMin").value = dv.getUint16(10, true);
+    for (let i = 0; i < 5; i++) $("off" + i).value = dv.getInt16(12 + i * 2, true);
+    $("lightLimit").value = data[22];
+    $("latency").value = data[23];
+  }
+
+  // ---------------- Live input polling ----------------
+  let polling = false, pollTimer = null;
+  function startPolling() { if (polling) return; polling = true; tickPoll(); }
+  function stopPolling() { polling = false; if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
+  async function tickPoll() {
+    if (!polling || !link.connected) return;
+    try {
+      const data = await link.request([0xB1], 33, 300);
+      let count = 0, raw = "";
+      for (let i = 0; i < 32; i++) {
+        const on = data[i] > 0;
+        segs[i].classList.toggle("on", on);
+        if (on) count++;
+        if (i < 12) raw += (data[i] ? "1" : "0");
+      }
+      $("touchCount").textContent = count;
+      $("rawHex").textContent = "b" + raw + "…";
+      let airCount = 0;
+      for (let i = 0; i < 6; i++) {
+        const on = !!(data[32] & (1 << i));
+        airEls[i].classList.toggle("on", on);
+        airEls[i].lastChild.textContent = on ? "ON" : "—";
+        if (on) airCount++;
+      }
+      $("airCount").textContent = airCount;
+    } catch (e) {
+      // single timeout while device is busy is non-fatal
+      if (!/超时/.test(e.message || "")) console.warn(e);
+    }
+    if (polling && link.connected) pollTimer = setTimeout(tickPoll, 40);
+  }
+
+  // ---------------- Actions ----------------
+  function requireConn() { if (!link.connected) { toast("请先连接设备", "err"); return false; } return true; }
+
+  async function sendLedSolid(hex) {
+    if (!requireConn()) return;
+    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    const payload = new Uint8Array(97);
+    payload[0] = 0xB2;
+    for (let i = 0; i < 31; i++) { payload[1 + i * 3] = b; payload[1 + i * 3 + 1] = r; payload[1 + i * 3 + 2] = g; }
+    try { await link.request(payload, 0); toast("灯效已下发", "ok"); } catch (e) { toast("发送失败：" + e.message, "err"); }
+  }
+  async function sendLedRainbow() {
+    if (!requireConn()) return;
+    const payload = new Uint8Array(97);
+    payload[0] = 0xB2;
+    for (let i = 0; i < 31; i++) {
+      const h = (i / 31) * 360, s = 0.85, v = 1;
+      const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+      let rr = 0, gg = 0, bb = 0;
+      if (h < 60) [rr, gg, bb] = [c, x, 0]; else if (h < 120) [rr, gg, bb] = [x, c, 0];
+      else if (h < 180) [rr, gg, bb] = [0, c, x]; else if (h < 240) [rr, gg, bb] = [0, x, c];
+      else if (h < 300) [rr, gg, bb] = [x, 0, c]; else [rr, gg, bb] = [c, 0, x];
+      const r = Math.round((rr + m) * 255), g = Math.round((gg + m) * 255), b = Math.round((bb + m) * 255);
+      payload[1 + i * 3] = b; payload[1 + i * 3 + 1] = r; payload[1 + i * 3 + 2] = g;
+    }
+    try { await link.request(payload, 0); toast("彩虹渐变已下发", "ok"); } catch (e) { toast("发送失败：" + e.message, "err"); }
+  }
+
+  $("btnConnect").addEventListener("click", () => link.connect());
+  $("btnDisconnect").addEventListener("click", () => link.disconnect());
+
+  $("btnRead").addEventListener("click", () => {
+    if (!requireConn()) return;
+    link.readConfig().catch(e => toast("读取失败：" + e.message, "err"));
+  });
+
+  $("btnWrite").addEventListener("click", async () => {
+    if (!requireConn()) return;
+    try {
+      const cfg = packConfig();
+      const payload = new Uint8Array(129);
+      payload[0] = 0xB6; payload.set(cfg, 1);
+      await link.request(payload, 0);
+      await sleep(250);
+      await link.request([0xB4], 0);
+      await sleep(150);
+      toast("配置已写入 RAM 并保存到 Flash", "ok");
+      startPolling();
+    } catch (e) { toast("写入失败：" + e.message, "err"); }
+  });
+
+  $("btnDefaults").addEventListener("click", async () => {
+    if (!requireConn()) return;
+    if (!confirm("恢复默认配置会擦除 Flash 中的配置区，并立即恢复默认值。继续？")) return;
+    try {
+      await link.request([0xB5], 0);
+      await sleep(400);
+      toast("已恢复默认配置", "ok");
+      try { await link.readConfig(true); } catch (e) {}
+    } catch (e) { toast("操作失败：" + e.message, "err"); }
+  });
+
+  $("btnBootloader").addEventListener("click", async () => {
+    if (!requireConn()) return;
+    if (!confirm("设备将重启进入 RPI-RP2 烧录模式，当前 USB 连接会断开。继续？")) return;
+    try {
+      await link.request([0xB8], 0);
+      stopPolling();
+      await sleep(300);
+      link.disconnect(false);
+      toast("设备已进入 BOOTSEL，请重新连接 RPI-RP2", "ok");
+    } catch (e) { toast("操作失败：" + e.message, "err"); }
+  });
+
+  $("btnRainbowTest").addEventListener("click", sendLedRainbow);
+  $("btnLedOff").addEventListener("click", () => sendLedSolid("#000000"));
+
+  // ---------------- Boot ----------------
+  if (!("serial" in navigator)) $("browserWarn").style.display = "block";
+  link.setState("", "未连接");
+  // sensible defaults before first device read
+  $("airMin").value = 50; $("airMax").value = 400; $("lightLimit").value = 255;
+  $("latency").value = 0; for (let i = 0; i < 5; i++) $("off" + i).value = 0;
+  $("c0_touchReflect").checked = true;
+})();
+</script>
+</body>
+</html>
